@@ -48,6 +48,10 @@ body:has(.report-home){min-width:0}
 .report-page .report-status{display:flex;align-items:center;gap:4px;padding:2px 8px;background:#ecfdf5}
 .report-page .report-status.draft{background:#f1f5f9}
 .report-page .report-status.generating{background:#eef5ff}
+.report-row-progress{height:6px;width:min(340px,100%);margin-top:8px;border-radius:9px;background:#e4ecf8;overflow:hidden}
+.report-row-progress span{display:block;height:100%;border-radius:inherit;background:#2d6de9;transition:width .25s linear}
+.report-generating-label{font-size:12px;color:#7e90aa}
+.report-page .report-row-actions button:disabled{opacity:.4;cursor:not-allowed}
 .report-page .new-report-page{max-width:768px;color:#475569;font-size:14px}
 .report-return{display:flex;gap:5px;align-items:center;color:#8c9bb0;font-size:12px;margin-bottom:20px;padding:0}
 .new-report-page .generation-card{padding:16px 20px;margin-bottom:20px}

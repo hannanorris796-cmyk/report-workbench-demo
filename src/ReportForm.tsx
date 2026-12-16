@@ -16,7 +16,7 @@ export function Scope({base,change}:{base:typeof defaults;change:(value:typeof d
   const groups=catalog[base.education]??[]
   const chosen=base.industry?base.industry.split('、'):[]
   const recommended=base.major?suggest(base.major):[]
-  return <section className="generation-card"><div className="generation-card-title"><span>1</span><h2>数据范围</h2></div>
+  return <section className="generation-card"><div className="generation-card-title"><span>2</span><h2>数据范围</h2></div>
   <div className="new-report-fields">
     <label>教育层次<select value={base.education} onChange={e=>change({...base,education:e.target.value,major:'',industry:''})}>{Object.keys(catalog).map(x=><option key={x}>{x}</option>)}</select></label>
     <label>专业 <em>*</em><select required value={base.major} onChange={e=>{const major=groups.find(g=>g[0]===e.target.value)?.[1]??e.target.value;change({...base,major,industry:''})}}>

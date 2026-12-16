@@ -58,6 +58,14 @@ body:has(.report-home){min-width:0}
 .new-report-page .generation-card:first-of-type{padding:20px}
 .new-report-page .generation-card-title{align-items:center;gap:8px;margin-bottom:18px}
 .new-report-page .generation-card-title h2{margin:0}
+.new-report-template-first .generation-card-title p{margin:4px 0 0;color:#8b9ab1;font-size:12px}
+.new-report-template-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.new-report-template-options button{text-align:left;border:1px solid #dce5f2;border-radius:10px;background:#fff;padding:12px;color:#193150;cursor:pointer}
+.new-report-template-options button.selected{border-color:#2d67ed;background:#f0f5ff;box-shadow:0 0 0 1px #2d67ed}
+.new-report-template-options strong,.new-report-template-options small{display:block}
+.new-report-template-options small{margin-top:5px;line-height:1.5}
+.new-report-template-manage{display:flex;align-items:center;gap:4px;margin:12px 0 0 auto;border:0;background:none;color:#2463eb;cursor:pointer}
+@media(max-width:670px){.new-report-template-options{grid-template-columns:1fr}}
 .new-report-page :is(.generation-card-title,.new-report-advanced-toggle)>span{width:20px;height:20px;border-radius:50%;font-size:12px}
 .new-report-page .new-report-fields{gap:17px}
 .new-report-page .new-report-fields label,.new-report-page .new-report-fields select{font-size:14px}

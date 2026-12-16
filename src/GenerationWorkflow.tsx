@@ -28,7 +28,14 @@ const outlineGroups:[string,[string,string,string?][]][]=[
   ['五、结论与建议',[['5.1','主要发现'],['5.2.1','课程体系初步建议'],['5.2.2','实践教学与证书衔接建议'],['5.2.3','师资与教学资源建议'],['5.2.4','产教融合策略建议']]],
 ]
 const outlineSeed:DraftChapter[]=outlineGroups.flatMap(([group,items])=>items.map(([number,title,data])=>({id:number,title,level:number.split('.').length===2?2:3,prompt:'',number,group,data})))
-const fullSeed:FullTemplate[]=[{id:'standard',name:'标准专业调研报告',intro:'完整的产业、岗位、能力与专业建设分析结构',scene:'高校专业优化与产业适配',style:'客观、审慎、面向高校决策',format:'三级标题；结论附数据口径',charts:'产业分布表、岗位趋势图',chapters,builtIn:true}]
+const fullSeed:FullTemplate[]=[
+  {id:'standard',name:'标准专业调研报告',intro:'完整的产业、岗位、能力与专业建设分析结构',scene:'高校专业优化与产业适配',style:'客观、审慎、面向高校决策',format:'三级标题；结论附数据口径',charts:'产业分布表、岗位趋势图',chapters,builtIn:true},
+  {id:'industry',name:'产业发展分析报告',intro:'聚焦产业链、企业和区域发展趋势',scene:'产业发展调研',style:'数据先行、结论审慎',format:'章节标题与数据说明',charts:'产业分布图、企业对比表',chapters:chapters.filter(item=>['c1','c2','c3','c5'].includes(item.id)),builtIn:true},
+  {id:'jobs',name:'岗位需求分析报告',intro:'聚焦招聘样本、岗位结构与能力要求',scene:'岗位需求调研',style:'客观、突出样本口径',format:'章节标题与岗位证据',charts:'岗位趋势图、能力矩阵',chapters:chapters.filter(item=>['c1','c3','c4','c5'].includes(item.id)),builtIn:true},
+  {id:'skills',name:'职业能力分析报告',intro:'梳理岗位任务、技能与职业证书',scene:'能力标准调研',style:'清晰、可追溯',format:'章节标题与能力映射',charts:'技能矩阵',chapters:chapters.filter(item=>['c1','c4','c5'].includes(item.id)),builtIn:true},
+  {id:'major',name:'专业适配分析报告',intro:'对照产业需求分析专业培养定位',scene:'专业建设决策',style:'审慎、面向行动',format:'章节标题与建议',charts:'专业岗位适配表',chapters,builtIn:true},
+  {id:'regional',name:'区域人才供需报告',intro:'比较区域产业布局与人才需求',scene:'区域人才调研',style:'区域对比、注明口径',format:'章节标题与区域对比',charts:'区域对比表、需求趋势图',chapters:chapters.filter(item=>['c1','c2','c3','c4','c5'].includes(item.id)),builtIn:true},
+]
 const promptSeed:PromptTemplate[]=[{id:'p1',name:'审慎证据型写法',scope:'report',text:'先说明数据范围和统计口径，再给出专业建设建议；避免把招聘样本直接推断为人才缺口。',builtIn:true},{id:'p2',name:'区域岗位分析',scope:'chapter',text:'突出本地区岗位类型、技能要求和学校课程之间的对应关系。',builtIn:true}]
 import {defaults, suggest} from './reportDefaults'
 import {Scope, Materials, type Material} from './ReportForm'
@@ -52,7 +59,7 @@ export default function GenerationWorkflow({currentReport,initialPage='list',onO
   const [editing,setEditing]=useState<DemoReport>()
   const shell=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(shell.current)shell.current.scrollTop=0},[page])
-  const [fullTemplates,setFullTemplates]=useState<FullTemplate[]>(()=>store('rw-full-templates',fullSeed))
+  const [fullTemplates,setFullTemplates]=useState<FullTemplate[]>(()=>{const saved=store<FullTemplate[]>('rw-full-templates',[]);return [...fullSeed.filter(item=>!saved.some(old=>old.id===item.id)),...saved]})
   const [chapterTemplates,setChapterTemplates]=useState<ChapterTemplate[]>(()=>{const saved=store<ChapterTemplate[]>('rw-chapter-templates',[]);return [...chapterSeed.filter(item=>!saved.some(savedItem=>savedItem.id===item.id)),...saved]})
   const [prompts,setPrompts]=useState<PromptTemplate[]>(()=>store('rw-prompt-templates',promptSeed))
   const [reports,setReports]=useState<DemoReport[]>(()=>store('rw-reports',[currentReport]))
@@ -157,16 +164,16 @@ export default function GenerationWorkflow({currentReport,initialPage='list',onO
         <div className="report-list-table"><div className="report-list-head"><span>报告</span><span>区域</span><span>状态</span><span>更新时间</span><span>操作</span></div>{visibleReports.map(report=><div className="report-list-row" key={report.id}><div><strong>{report.title}</strong><small>{report.meta?.major.split('（')[0]??'专业未设置'} · {report.meta?.industry??'产业链未设置'}</small>{report.status==='generating'&&<div className="report-row-progress" role="progressbar" aria-label={report.title+'生成进度'} aria-valuenow={report.progress??0} aria-valuemin={0} aria-valuemax={100}><span style={{width:(report.progress??0)+'%'}}/></div>}</div><span>{report.meta?.region??'全国'}</span><span className={'report-status '+(report.status??'completed')}>{report.status==='draft'?'草稿':report.status==='generating'?'生成中 '+(report.progress??0)+'%':<><CheckCircle2 size={13}/>已完成</>}</span><span>{formatTime(report.updatedAt??report.createdAt)}</span><div className="report-row-actions">{report.status==='generating'?<span className="report-generating-label">生成中</span>:<button onClick={()=>report.status==='draft'?openCreate(report):onOpenReport(report)}>{report.status==='draft'?'继续编辑':'查看'} <ArrowRight size={14}/></button>}<button disabled={report.status==='generating'} aria-label={'导出 '+report.title} title="导出 Word" onClick={()=>exportReport(report)}><Download size={15}/></button><button aria-label={'删除 '+report.title} title="删除报告" onClick={()=>deleteReport(report)}><Trash2 size={15}/></button></div></div>)}{!visibleReports.length&&<div className="report-list-empty">没有符合条件的报告</div>}</div>
       </div></div>}
     {page==='create'&&<div className="new-report-page"><button className="report-return" onClick={()=>setPage('list')}><ArrowLeft size={14}/>返回报告列表</button>
-      <Scope base={base} change={next=>{if(next.major!==base.major){setMaterials([]);setDraft(structuredClone(/动物|兽医/.test(next.major)?recommendedAnimalOutline:outlineSeed));setReportName('')}setBase(next)}}/>
+      <section className="generation-card new-report-template-first"><div className="generation-card-title"><span>1</span><div><h2>选择报告模板</h2><p>模板决定报告结构和写作规则，后续仍可调整章节。</p></div></div><div className="new-report-template-options">{fullTemplates.map(item=><button key={item.id} className={fullId===item.id?'selected':''} onClick={()=>chooseFull(item.id)}><strong>{item.name}</strong><small>{item.intro}</small></button>)}</div><button className="new-report-template-manage" onClick={()=>openLibrary('full')}>管理报告模板 <ArrowRight size={14}/></button></section>
+      <Scope base={base} change={next=>{if(next.major!==base.major){setMaterials([]);setDraft(structuredClone(fullId==='standard'?(/动物|兽医/.test(next.major)?recommendedAnimalOutline:outlineSeed):selectedFull?.chapters??[]));setReportName('')}setBase(next)}}/>
       <section className="generation-card">
-        <button className="new-report-advanced-toggle" onClick={()=>setAdvanced(!advanced)}><span>2</span><strong>章节配置</strong><ChevronDown size={16} className={advanced?'rotated':''}/></button>
+        <button className="new-report-advanced-toggle" onClick={()=>setAdvanced(!advanced)}><span>3</span><strong>章节配置</strong><ChevronDown size={16} className={advanced?'rotated':''}/></button>
         {advanced&&<div className="new-report-advanced">
           <label>报告名称<input value={reportName||title} onChange={event=>setReportName(event.target.value)} placeholder="输入报告名称"/></label>
           <ReportOutline groups={activeOutlineGroups} selected={draft} onChange={setDraft}/>
           <details className="report-writing-settings"><summary>更多写作设置</summary>
             <label>分析深度<select value={base.depth} onChange={event=>updateBase('depth',event.target.value)}><option>标准分析</option><option>深入分析</option><option>简明摘要</option></select></label>
             <fieldset><legend>岗位分类</legend>{['核心关键','技术研发','生产制造','运营管理'].map(item=><label key={item}><input type="checkbox" checked={jobCategories.includes(item)} onChange={event=>setJobCategories(values=>event.target.checked?[...values,item]:values.filter(value=>value!==item))}/>{item}</label>)}</fieldset>
-            <label>报告模板<select value={fullId} onChange={event=>chooseFull(event.target.value)}>{fullTemplates.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
             <label>生成方式<select value={mode} onChange={event=>setMode(event.target.value as 'auto'|'semi')}><option value="auto">全自动生成</option><option value="semi">半自动生成</option></select></label>
             <label>写作要求<textarea value={globalPrompt} onChange={event=>setGlobalPrompt(event.target.value)} placeholder="例如：突出区域岗位变化，并注明数据口径"/></label>
             <div className="new-report-prompt-actions"><select aria-label="选择提示词模板" value="" onChange={event=>{const prompt=prompts.find(value=>value.id===event.target.value);if(prompt)setGlobalPrompt(prompt.text)}}><option value="">选择提示词模板…</option>{prompts.filter(item=>item.scope==='report').map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><input placeholder="新提示词模板名称" value={newPromptName} onChange={event=>setNewPromptName(event.target.value)}/><button onClick={()=>savePrompt('report',globalPrompt)}>保存提示词</button></div>

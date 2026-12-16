@@ -54,6 +54,8 @@ export default function GenerationWorkflow({currentReport,initialPage='list',onO
   const [page,setPage]=useState<'list'|'create'|'library'|'upload'>(initialPage)
   const [mode,setMode]=useState<'auto'|'semi'>('auto')
   const [base,setBase]=useState(defaults)
+  const [moreMajors,setMoreMajors]=useState<string[]>([])
+  const [moreRegions,setMoreRegions]=useState<string[]>([])
   const [advanced,setAdvanced]=useState(true)
   const [materials,setMaterials]=useState<Material[]>([])
   const [editing,setEditing]=useState<DemoReport>()
@@ -110,7 +112,7 @@ export default function GenerationWorkflow({currentReport,initialPage='list',onO
   const updateBase=(key:keyof typeof defaults,value:string)=>setBase(current=>({...current,[key]:value}))
   const openCreate=(report?:DemoReport)=>{
     const meta=report?.meta
-    setEditing(report);setPage('create');setAdvanced(true)
+    setEditing(report);setPage('create');setAdvanced(true);setMoreMajors([]);setMoreRegions([])
     setMode(report?.mode==='semi'?'semi':'auto')
     setBase(meta?{...meta,region:meta.region==='全国'?'':meta.region}:defaults)
     setMaterials(meta?.materials??[]);setJobCategories(meta?.jobCategories??['核心关键'])
@@ -126,6 +128,7 @@ export default function GenerationWorkflow({currentReport,initialPage='list',onO
   const startRun=()=>{
     if(!base.major.trim()||!effectiveIndustry.trim()){setNotice('请填写专业与产业链');return}
     if(!base.region||base.region==='全国'){setNotice('请选择经济区或省份');return}
+    if((new Set([base.major,...moreMajors])).size*(new Set([base.region,...moreRegions])).size>12){setNotice('单次最多创建 12 份报告，请减少专业或区域');return}
     const plan=structuredClone(draft)
     if(!plan.length){setNotice('请先添加至少一个章节');return}
     const sections:GeneratedSection[]=plan.map((item,index)=>{
@@ -136,10 +139,17 @@ export default function GenerationWorkflow({currentReport,initialPage='list',onO
       return {id:item.id==='abstract'?'report-abstract':id(),number:item.id==='abstract'?'':item.number??String(index+1),title:item.title,group,custom:true,hasData:/产业|企业|岗位/.test(item.title),content:'【Mock Agent 生成】'+item.title+'\n围绕'+base.major+'与'+effectiveIndustry+'产业链，在'+base.region+'范围内分析'+base.period+'的公开可追溯样本与平台演示数据。\n写作要求：'+(requirement||'使用系统默认写作规范')+'。\nAgent 编排：'+used+'。正式报告需核对原始数据来源、统计时间与样本口径。'}
     })
     const now=new Date().toLocaleString('zh-CN')
-    const report:DemoReport={id:editing?.id??id(),title,createdAt:editing?.createdAt??now,updatedAt:now,sections,mode,status:'generating',progress:0,generationStartedAt:Date.now(),templateName:selectedFull?.name??'标准专业调研报告',meta}
-    setReports(items=>[report,...items.filter(value=>value.id!==report.id)])
+    const majors=[...new Set([base.major,...moreMajors])]
+    const regions=[...new Set([base.region,...moreRegions])]
+    const batch=majors.length*regions.length>1
+    const generated:DemoReport[]=majors.flatMap(major=>regions.map(region=>{
+      const industry=major===base.major?effectiveIndustry:suggest(major).join('、')
+      const reportTitle=batch?(reportName.trim()?reportName.trim()+' · '+major.split('（')[0]+' · '+region:major.split('（')[0]+' · '+region+'产业适配分析报告'):title
+      return {id:!batch&&editing?.id?editing.id:id(),title:reportTitle,createdAt:!batch&&editing?.createdAt?editing.createdAt:now,updatedAt:now,sections:sections.map(section=>({...section,id:section.id==='report-abstract'||section.id==='report-references'?section.id:id(),content:section.content.replaceAll(base.major,major).replaceAll(effectiveIndustry,industry).replaceAll(base.region,region)})),mode,status:'generating' as const,progress:0,generationStartedAt:Date.now(),templateName:selectedFull?.name??'标准专业调研报告',meta:{...meta,major,region,industry,materials:major===base.major?materials:[]}}
+    }))
+    setReports(items=>[...generated,...items.filter(value=>!generated.some(report=>report.id===value.id))])
     setReportFilter('all');setReportSearch('');setPage('list')
-    setNotice('报告已加入列表，正在生成')
+    setNotice(batch?`已创建 ${generated.length} 份报告，正在生成`:'报告已加入列表，正在生成')
   }
   const saveDraft=()=>{if(!base.major.trim()||!effectiveIndustry.trim()){setNotice('请填写专业与产业链');return}const now=new Date().toLocaleString('zh-CN');const report:DemoReport={id:editing?.id??id(),title,createdAt:editing?.createdAt??now,updatedAt:now,sections:draft.map((item,index)=>({id:item.id==='abstract'?'report-abstract':id(),number:item.id==='abstract'?'':item.number??String(index+1),title:item.title,group:item.group??`${index+1}、${item.title}`,content:'',custom:true})),mode,status:'draft',templateName:selectedFull?.name??'标准专业调研报告',meta};setReports(items=>[report,...items.filter(x=>x.id!==report.id)]);setReportFilter('all');setReportSearch('');setPage('list');setNotice('草稿已保存')}
   const exportReport=(report:DemoReport)=>{const escape=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');const html='<html><meta charset="utf-8"><body><h1>'+escape(report.title)+'</h1>'+report.sections.map(item=>'<h2>'+escape(item.number+' '+item.title)+'</h2><p>'+escape(item.content)+'</p>').join('')+'</body></html>';const url=URL.createObjectURL(new Blob([html],{type:'application/msword'}));const link=document.createElement('a');link.href=url;link.download=report.title+'.doc';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -165,7 +175,7 @@ export default function GenerationWorkflow({currentReport,initialPage='list',onO
       </div></div>}
     {page==='create'&&<div className="new-report-page"><button className="report-return" onClick={()=>setPage('list')}><ArrowLeft size={14}/>返回报告列表</button>
       <section className="generation-card new-report-template-first"><div className="generation-card-title"><span>1</span><div><h2>选择报告模板</h2><p>模板决定报告结构和写作规则，后续仍可调整章节。</p></div></div><div className="new-report-template-options">{fullTemplates.map(item=><button key={item.id} className={fullId===item.id?'selected':''} onClick={()=>chooseFull(item.id)}><strong>{item.name}</strong><small>{item.intro}</small></button>)}</div><button className="new-report-template-manage" onClick={()=>openLibrary('full')}>管理报告模板 <ArrowRight size={14}/></button></section>
-      <Scope base={base} change={next=>{if(next.major!==base.major){setMaterials([]);setDraft(structuredClone(fullId==='standard'?(/动物|兽医/.test(next.major)?recommendedAnimalOutline:outlineSeed):selectedFull?.chapters??[]));setReportName('')}setBase(next)}}/>
+      <Scope base={base} moreMajors={moreMajors} moreRegions={moreRegions} setMoreMajors={setMoreMajors} setMoreRegions={setMoreRegions} change={next=>{if(next.major!==base.major){setMaterials([]);setMoreMajors([]);setDraft(structuredClone(fullId==='standard'?(/动物|兽医/.test(next.major)?recommendedAnimalOutline:outlineSeed):selectedFull?.chapters??[]));setReportName('')}setBase(next)}}/>
       <section className="generation-card">
         <button className="new-report-advanced-toggle" onClick={()=>setAdvanced(!advanced)}><span>3</span><strong>章节配置</strong><ChevronDown size={16} className={advanced?'rotated':''}/></button>
         {advanced&&<div className="new-report-advanced">

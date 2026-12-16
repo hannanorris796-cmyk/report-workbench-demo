@@ -12,10 +12,11 @@ const catalog:Record<string,string[][]>={
 }
 const industries=['畜牧养殖','宠物医疗','动物防疫','高端装备制造','机器人','新能源汽车','智能网联新能源汽车','人工智能产业','数字产业','低空经济','医疗健康','现代服务业','智能建造']
 const provinces='北京市 天津市 河北省 山西省 内蒙古自治区 辽宁省 吉林省 黑龙江省 上海市 江苏省 浙江省 安徽省 福建省 江西省 山东省 河南省 湖北省 湖南省 广东省 广西壮族自治区 海南省 重庆市 四川省 贵州省 云南省 西藏自治区 陕西省 甘肃省 青海省 宁夏回族自治区 新疆维吾尔自治区 台湾省 香港特别行政区 澳门特别行政区'.split(' ')
-export function Scope({base,change}:{base:typeof defaults;change:(value:typeof defaults)=>void}){
+export function Scope({base,change,moreMajors=[],moreRegions=[],setMoreMajors=()=>{},setMoreRegions=()=>{}}:{base:typeof defaults;change:(value:typeof defaults)=>void;moreMajors?:string[];moreRegions?:string[];setMoreMajors?:(value:string[])=>void;setMoreRegions?:(value:string[])=>void}){
   const groups=catalog[base.education]??[]
   const chosen=base.industry?base.industry.split('、'):[]
   const recommended=base.major?suggest(base.major):[]
+  const toggle=(values:string[],value:string,update:(next:string[])=>void)=>update(values.includes(value)?values.filter(item=>item!==value):[...values,value])
   return <section className="generation-card"><div className="generation-card-title"><span>2</span><h2>数据范围</h2></div>
   <div className="new-report-fields">
     <label>教育层次<select value={base.education} onChange={e=>change({...base,education:e.target.value,major:'',industry:''})}>{Object.keys(catalog).map(x=><option key={x}>{x}</option>)}</select></label>
@@ -26,7 +27,8 @@ export function Scope({base,change}:{base:typeof defaults;change:(value:typeof d
     <div>产业链<details className="industry-picker"><summary>{chosen.length?chosen.map(x=><span key={x}>{x}</span>):<span>自动适配</span>}<ChevronDown size={16}/></summary>
       <div>{industries.map(x=><label key={x}><input type="checkbox" checked={chosen.includes(x)} disabled={!chosen.includes(x)&&chosen.length>=3} onChange={e=>change({...base,industry:(e.target.checked?[...chosen,x]:chosen.filter(y=>y!==x)).join('、')})}/>{x}</label>)}<button disabled={!base.major} onClick={()=>change({...base,industry:recommended.join('、')})}>自动选择推荐产业链</button></div></details>
       <small>{base.major?`自动适配将纳入建议优先的 ${recommended.length} 条产业链（最多 3 条），也可手动多选`:'请先选择专业，系统将按专业推荐产业链'}</small></div>
-    <label>区域<select required value={base.region} onChange={e=>change({...base,region:e.target.value})}><option value="">请选择经济区或省份</option><optgroup label="经济区">{['京津冀','长三角','粤港澳大湾区','成渝地区双城经济圈','长江经济带'].map(x=><option key={x}>{x}</option>)}</optgroup><optgroup label="省份">{provinces.map(x=><option key={x}>{x}</option>)}</optgroup></select><small>须选择一个经济区或一个省份，不可选全国</small></label>
+    <label>区域<select required value={base.region} onChange={e=>change({...base,region:e.target.value})}><option value="">请选择经济区或省份</option><optgroup label="经济区">{['京津冀','长三角','粤港澳大湾区','成渝地区双城经济圈','长江经济带'].map(x=><option key={x}>{x}</option>)}</optgroup><optgroup label="省份">{provinces.map(x=><option key={x}>{x}</option>)}</optgroup></select><small>请选择一个主要区域，可在下方添加批量目标</small></label>
+    <details className="batch-targets"><summary>批量选择更多专业与区域（可选）</summary><div><strong>专业</strong><div className="batch-target-grid">{groups.flatMap(group=>group.slice(1)).filter(item=>item!==base.major).map(item=><label key={item}><input type="checkbox" checked={moreMajors.includes(item)} onChange={()=>toggle(moreMajors,item,setMoreMajors)}/>{item}</label>)}</div><strong>区域</strong><div className="batch-target-grid">{['京津冀','长三角','粤港澳大湾区','成渝地区双城经济圈','长江经济带',...provinces].filter(item=>item!==base.region).map(item=><label key={item}><input type="checkbox" checked={moreRegions.includes(item)} onChange={()=>toggle(moreRegions,item,setMoreRegions)}/>{item}</label>)}</div><small>创建后将按专业与区域的组合分别生成报告。</small></div></details>
     <label>产业数据时间范围<select value={base.period} onChange={e=>change({...base,period:e.target.value})}><option>近 1 年</option><option>近 3 年</option><option>近 5 年</option></select></label>
   </div></section>
 }
